@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LED RentCalc Pro</title>
+    <style>
+        :root {
+            --bg-main: #0b0d10;
+            --bg-panel: #11141a;
+            --bg-input: #080a0d;
+            --border: #2a2e35;
+            --accent: #3b82f6;
+            --text-main: #e2e8f0;
+            --text-muted: #64748b;
+            --font-mono: 'SF Mono', 'Consolas', 'Monaco', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .app-header {
+            max-width: 1400px;
+            margin: 0 auto 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .logo::before {
+            content: '';
+            width: 8px; height: 8px;
+            background: var(--accent);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+            height: calc(100vh - 100px);
+        }
+
+        @media (max-width: 1100px) {
+            .app-container { grid-template-columns: 1fr; height: auto; }
+        }
+
+        .sidebar {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow-y: auto;
+        }
+
+        .control-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+        .label-hint {
+            font-weight: 400; text-transform: none;
+            color: #4b5563; font-size: 10px;
+        }
+
+        select, input {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: var(--font-mono);
+        }
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .toggle-mode {
+            display: flex;
+            background: var(--bg-input);
+            border-radius: 6px;
+            padding: 3px;
+            border: 1px solid var(--border);
+        }
+        .toggle-btn {
+            flex: 1; background: transparent; border: none;
+            color: var(--text-muted); padding: 8px;
+            font-size: 12px; font-weight: 600;
+            cursor: pointer; border-radius: 4px;
+        }
+        .toggle-btn.active {
+            background: var(--border); color: var(--text-main);
+        }
+
+        .btn-calculate {
+            background: var(--accent); color: white;
+            border: none; padding: 14px; border-radius: 6px;
+            font-weight: 600; cursor: pointer;
+            text-transform: uppercase; font-size: 12px;
+            letter-spacing: 1px; margin-top: 10px;
+        }
+        .btn-calculate:hover { background: #2563eb; }
+
+        .main-panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .plan-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-shrink: 0;
+        }
+
+        .plan-title {
+            font-size: 12px; font-weight: 700;
+            color: var(--text-muted); letter-spacing: 0.5px;
+        }
+
+        .plan-dims {
+            font-family: var(--font-mono);
+            font-size: 13px; color: var(--text-main);
+        }
+
+        .view-tabs {
+            display: flex; gap: 4px;
+            margin-bottom: 12px; flex-shrink: 0;
+        }
+
+        .view-tab {
+            padding: 6px 14px;
+            border: 1px solid var(--border);
+            background: transparent; color: var(--text-muted);
+            font-size: 12px; font-weight: 600;
+            cursor: pointer; border-radius: 6px;
+        }
+        .view-tab.active {
+            background: var(--border); color: var(--text-main);
+        }
+
+        /* VIEWPORT */
+        .viewport {
+            flex: 1;
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            cursor: grab;
+        }
+        .viewport:active { cursor: grabbing; }
+
+        .viewport-inner {
+            position: absolute;
+            transform-origin: 0 0;
+            will-change: transform;
+        }
+
+        /* Rulers */
+        .ruler-h {
+            position: absolute;
+            height: 24px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .ruler-h.bottom { bottom: 0; left: 0; }
+
+        .ruler-v {
+            position: absolute;
+            width: 24px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .ruler-v.left { left: 0; top: 0; }
+
+        .ruler-mark {
+            position: absolute;
+            font-family: var(--font-mono);
+            font-size: 8px;
+            color: #475569;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .ruler-h .ruler-mark {
+            transform: translateX(-50%);
+            top: 2px;
+        }
+
+        .ruler-v .ruler-mark {
+            transform: rotate(-90deg) translateX(-50%);
+            transform-origin: 0 0;
+            left: 2px;
+        }
+
+        .ruler-tick {
+            position: absolute;
+            background: #2a2e35;
+        }
+        .ruler-h .ruler-tick {
+            width: 1px;
+            top: 0;
+            transform: translateX(-50%);
+        }
+        .ruler-v .ruler-tick {
+            height: 1px;
+            right: 0;
+            transform: translateY(-50%);
+        }
+        .tick-major { background: #475569; }
+
+        /* Grid background */
+        .grid-bg {
+            position: absolute;
+            top: 0; left: 0;
+            pointer-events: none;
+        }
+
+        /* Screen area */
+        .screen-area {
+            position: absolute;
+            top: 0; left: 0;
+        }
+
+        .screen-grid {
+            display: grid;
+            gap: 0;
+            background: #000;
+            padding: 0;
+            border: 1px solid var(--accent);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.1);
+            position: relative;
+            z-index: 2;
+        }
+
+        .cabinet-unit {
+            background: #11141a;
+            border: 1px solid #2a2e35;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: border-color 0.15s, box-shadow 0.15s;
+            user-select: none;
+        }
+
+        .cabinet-unit::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            background: repeating-linear-gradient(
+                45deg,
+                #1a1a1a, #1a1a1a 2px,
+                #222 2px, #222 4px
+            );
+            opacity: 0.4;
+            z-index: 1;
+        }
+
+        .cabinet-unit:hover {
+            border-color: var(--accent);
+            z-index: 10;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+        }
+        .cabinet-unit:hover::after { opacity: 0.1; }
+
+        .cabinet-label {
+            position: relative; z-index: 2;
+            font-family: var(--font-mono);
+            color: #555; font-weight: 600;
+            pointer-events: none;
+        }
+
+        /* Human figure */
+        .human-container {
+            position: absolute;
+            bottom: 0;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .human-svg {
+            filter: drop-shadow(0 2px 8px rgba(0,0,0,0.6));
+            display: block;
+        }
+
+        .human-label {
+            font-family: var(--font-mono);
+            font-size: 9px;
+            color: #f59e0b;
+            text-align: center;
+            margin-top: 2px;
+            background: rgba(11,13,16,0.9);
+            padding: 1px 5px;
+            border-radius: 3px;
+            border: 1px solid #333;
+            white-space: nowrap;
+        }
+
+        /* Ground line */
+        .ground-line {
+            position: absolute;
+            bottom: 0;
+            left: -60px;
+            right: 0;
+            height: 1px;
+            background: #333;
+            z-index: 1;
+        }
+
+        /* Tooltip */
+        .cabinet-tooltip {
+            display: none;
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e2228;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 10px;
+            font-size: 11px;
+            white-space: nowrap;
+            z-index: 100;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+        .cabinet-unit:hover .cabinet-tooltip { display: block; }
+        .cabinet-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%; left: 50%;
+            transform: translateX(-50%);
+            border: 5px solid transparent;
+            border-top-color: #1e2228;
+        }
+        .tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 1px 0;
+        }
+        .tooltip-label { color: var(--text-muted); }
+        .tooltip-value { color: var(--text-main); font-weight: 600; }
+
+        /* Legend */
+        .legend {
+            display: flex; gap: 16px;
+            margin-top: 10px; padding: 10px 12px;
+            background: var(--bg-input);
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            flex-wrap: wrap; align-items: center;
+            flex-shrink: 0;
+        }
+        .legend-item {
+            display: flex; align-items: center;
+            gap: 6px; font-size: 11px;
+            color: var(--text-muted);
+        }
+        .legend-color {
+            width: 14px; height: 10px;
+            border-radius: 2px;
+        }
+
+        .hidden { display: none !important; }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 10px;
+            margin-top: 10px; padding: 12px;
+            background: var(--bg-input);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .stat-item { text-align: center; }
+        .stat-label {
+            font-size: 9px; color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px; margin-bottom: 2px;
+        }
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 14px; color: var(--text-main);
+            font-weight: 700;
+        }
+
+        .zoom-info {
+            position: absolute;
+            bottom: 30px; right: 8px;
+            font-family: var(--font-mono);
+            font-size: 10px; color: var(--text-muted);
+            background: rgba(11,13,16,0.8);
+            padding: 3px 8px; border-radius: 4px;
+            pointer-events: none; z-index: 20;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-header">
+    <div class="logo">LED RentCalc Pro</div>
+</div>
+
+<div class="app-container">
+    <div class="sidebar">
+        <div class="control-group">
+            <label>Кабинет</label>
+            <select id="cabinetSelect"></select>
+        </div>
+
+        <div class="control-group">
+            <label>Режим</label>
+            <div class="toggle-mode">
+                <button class="toggle-btn active" onclick="setMode('count')">Кол-во</button>
+                <button class="toggle-btn" onclick="setMode('size')">Размер (м)</button>
+            </div>
+        </div>
+
+        <div id="input-count">
+            <div class="control-group">
+                <label>Ширина (каб.)</label>
+                <input type="number" id="countW" value="8" min="1">
+            </div>
+            <div class="control-group">
+                <label>Высота (каб.)</label>
+                <input type="number" id="countH" value="6" min="1">
+            </div>
+        </div>
+
+        <div id="input-size" class="hidden">
+            <div class="control-group">
+                <label>Ширина (м)</label>
+                <input type="number" id="sizeW" step="0.01" value="4.0">
+            </div>
+            <div class="control-group">
+                <label>Высота (м)</label>
+                <input type="number" id="sizeH" step="0.01" value="6.0">
+            </div>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid var(--border); margin: 3px 0;">
+
+        <div class="control-group">
+            <label>Процессор</label>
+            <select id="processorSelect">
+                <option value="vx1000">Novastar VX1000 (4 порта)</option>
+                <option value="vx2000" selected>Novastar VX2000 (8 портов)</option>
+                <option value="vx4s">Novastar VX4S (6 портов)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>Лимит питания <span class="label-hint">Вт/16A</span></label>
+            <input type="number" id="limitPower" value="3500">
+        </div>
+
+        <div class="control-group">
+            <label>Лимит сигнала <span class="label-hint">пикс/порт</span></label>
+            <input type="number" id="limitSignal" value="650000">
+        </div>
+
+        <button class="btn-calculate" onclick="calculate()">Рассчитать</button>
+    </div>
+
+    <div class="main-panel">
+        <div class="plan-header">
+            <span class="plan-title">Визуализация монтажа</span>
+            <span class="plan-dims" id="planDims">0.0 × 0.0 м</span>
+        </div>
+
+        <div class="view-tabs">
+            <button class="view-tab active" onclick="setView('power')">Питание</button>
+            <button class="view-tab" onclick="setView('data')">Сигнал</button>
+            <button class="view-tab" onclick="setView('phases')">Фазы</button>
+        </div>
+
+        <div class="viewport" id="viewport">
+            <div class="viewport-inner" id="viewportInner">
+                <div class="ruler-v left" id="rulerV"></div>
+                <div class="ruler-h bottom" id="rulerH"></div>
+                <canvas id="gridCanvas" class="grid-bg"></canvas>
+                <div class="screen-area" id="screenArea">
+                    <div class="screen-grid" id="screenGrid"></div>
+                    <div class="ground-line" id="groundLine"></div>
+                    <div class="human-container" id="humanContainer">
+                        <svg class="human-svg" id="humanSvg" viewBox="0 0 36 111" fill="none">
+                            <circle cx="18" cy="8" r="7" fill="#94a3b8"/>
+                            <rect x="14" y="15" width="8" height="5" rx="2" fill="#94a3b8"/>
+                            <path d="M10 20 L26 20 Q28 20 28 22 L29 45 Q29 48 27 48 L9 48 Q7 48 7 45 L8 22 Q8 20 10 20Z" fill="#94a3b8"/>
+                            <path d="M8 22 Q2 28 1 40 Q0 48 4 50" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" fill="none"/>
+                            <path d="M28 22 Q34 28 35 40 Q36 48 32 50" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" fill="none"/>
+                            <path d="M12 48 Q10 70 9 90 Q8 100 8 108" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" fill="none"/>
+                            <path d="M24 48 Q26 70 27 90 Q28 100 28 108" stroke="#94a3b8" stroke-width="4" stroke-linecap="round" fill="none"/>
+                            <ellipse cx="7" cy="109" rx="5" ry="2.5" fill="#64748b"/>
+                            <ellipse cx="29" cy="109" rx="5" ry="2.5" fill="#64748b"/>
+                        </svg>
+                        <div class="human-label">185 см</div>
+                    </div>
+                </div>
+            </div>
+            <div class="zoom-info" id="zoomInfo">100%</div>
+        </div>
+
+        <div class="legend" id="legend"></div>
+
+        <div class="stats-bar" id="statsBar">
+            <div class="stat-item">
+                <div class="stat-label">Размер</div>
+                <div class="stat-value" id="val-size">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Разрешение</div>
+                <div class="stat-value" id="val-res">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Кабинеты</div>
+                <div class="stat-value" id="val-total">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Мощность</div>
+                <div class="stat-value" id="val-power">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Ток</div>
+                <div class="stat-value" id="val-current">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Линии пит.</div>
+                <div class="stat-value" id="val-power-lines">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Линии сиг.</div>
+                <div class="stat-value" id="val-signal-lines">-</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">Вес</div>
+                <div class="stat-value" id="val-weight">-</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const DB = [
+        { id: '50x50_p29', name: '500×500 мм / P2.9', w: 0.5, h: 0.5, pxW: 172, pxH: 172, power: 250, weight: 5.5 },
+        { id: '50x100_p29', name: '500×1000 мм / P2.9', w: 0.5, h: 1.0, pxW: 172, pxH: 344, power: 500, weight: 11.0 },
+        { id: '50x50_p39', name: '500×500 мм / P3.9', w: 0.5, h: 0.5, pxW: 128, pxH: 128, power: 200, weight: 5.5 },
+        { id: '50x100_p39', name: '500×1000 мм / P3.9', w: 0.5, h: 1.0, pxW: 128, pxH: 256, power: 400, weight: 11.0 },
+        { id: '50x100_p48', name: '500×1000 мм / P4.8', w: 0.5, h: 1.0, pxW: 104, pxH: 208, power: 350, weight: 10.0 },
+        { id: '100x100_p6', name: '1000×1000 мм / P6', w: 1.0, h: 1.0, pxW: 166, pxH: 166, power: 450, weight: 18.0 }
+    ];
+
+    const PROCESSORS = {
+        'vx1000': { ports: 4, maxPixels: 650000 },
+        'vx2000': { ports: 8, maxPixels: 1300000 },
+        'vx4s': { ports: 6, maxPixels: 1040000 }
+    };
+
+    const LINE_COLORS = [
+        '#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6',
+        '#ec4899','#06b6d4','#84cc16','#f97316','#6366f1'
+    ];
+    const PHASE_COLORS = ['#3b82f6','#10b981','#f59e0b'];
+
+    const PX_PER_M = 40;
+    const MARGIN = 40; // Space for rulers and human
+
+    let currentMode = 'count';
+    let currentView = 'power';
+    let planData = null;
+    let zoom = 1, panX = 0, panY = 0;
+    let isPanning = false, panStart = { x: 0, y: 0 };
+
+    const cabSelect = document.getElementById('cabinetSelect');
+    DB.forEach((item, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx; opt.text = item.name;
+        cabSelect.add(opt);
+    });
+    cabSelect.value = 3;
+
+    function setMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.toggle-mode .toggle-btn').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('input-count').classList.toggle('hidden', mode !== 'count');
+        document.getElementById('input-size').classList.toggle('hidden', mode !== 'size');
+    }
+
+    function setView(view) {
+        currentView = view;
+        document.querySelectorAll('.view-tab').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        if (planData) renderGrid(planData);
+    }
+
+    function calculate() {
+        const cabIdx = document.getElementById('cabinetSelect').value;
+        const cab = DB[cabIdx];
+        const procKey = document.getElementById('processorSelect').value;
+        const proc = PROCESSORS[procKey];
+        const maxPower = parseInt(document.getElementById('limitPower').value) || 3500;
+        const maxPixels = parseInt(document.getElementById('limitSignal').value) || 650000;
+
+        let cW, cH;
+        if (currentMode === 'count') {
+            cW = Math.max(1, parseInt(document.getElementById('countW').value) || 0);
+            cH = Math.max(1, parseInt(document.getElementById('countH').value) || 0);
+        } else {
+            cW = Math.max(1, Math.ceil((parseFloat(document.getElementById('sizeW').value) || 0) / cab.w));
+            cH = Math.max(1, Math.ceil((parseFloat(document.getElementById('sizeH').value) || 0) / cab.h));
+        }
+
+        const totalW = cW * cab.w;
+        const totalH = cH * cab.h;
+        const totalPxW = cW * cab.pxW;
+        const totalPxH = cH * cab.pxH;
+        const totalCab = cW * cH;
+        const totalPower = totalCab * cab.power;
+        const totalWeight = totalCab * cab.weight;
+
+        const cabsPerPower = Math.max(1, Math.floor(maxPower / cab.power));
+        const totalPowerLines = Math.ceil(totalCab / cabsPerPower);
+        const pixelsPerCab = cab.pxW * cab.pxH;
+        const cabsPerSignal = Math.max(1, Math.floor(maxPixels / pixelsPerCab));
+        const totalSignalLines = Math.ceil(totalCab / cabsPerSignal);
+
+        const powerRoutes = generateRoutes(cW, cH, cabsPerPower, true);
+        const dataRoutes = generateRoutes(cW, cH, cabsPerSignal, false, proc.ports);
+        const phases = assignPhases(powerRoutes, 3);
+
+        planData = {
+            cab, cW, cH, totalW, totalH, totalPxW, totalPxH, totalCab, totalPower, totalWeight,
+            powerRoutes, dataRoutes, phases, proc, cabsPerPower, cabsPerSignal
+        };
+
+        renderGrid(planData);
+        updateStats(planData);
+        drawGrid(planData);
+        drawRulers(planData);
+
+        // Center view
+        const vpRect = document.getElementById('viewport').getBoundingClientRect();
+        const contentW = cW * cab.w * PX_PER_M + MARGIN + 60;
+        const contentH = cH * cab.h * PX_PER_M + MARGIN;
+        
+        zoom = 1;
+        panX = (vpRect.width - contentW) / 2;
+        panY = (vpRect.height - contentH) / 2;
+        updateTransform();
+    }
+
+    function generateRoutes(cW, cH, perGroup, zigzag, maxGroups) {
+        const routes = [];
+        const total = cW * cH;
+        let current = 0;
+        const limit = maxGroups || Infinity;
+
+        while (current < total && routes.length < limit) {
+            const route = [];
+            const count = Math.min(perGroup, total - current);
+            const lineIdx = routes.length;
+
+            for (let i = 0; i < count; i++) {
+                let col, row;
+                if (zigzag && lineIdx % 2 === 1) {
+                    const localRev = count - 1 - i;
+                    col = localRev % cW;
+                    row = Math.floor(localRev / cW);
+                } else {
+                    col = i % cW;
+                    row = Math.floor(i / cW);
+                }
+                const globalRow = row + Math.floor(current / cW);
+                route.push({ x: col, y: Math.min(globalRow, cH - 1) });
+                current++;
+            }
+            routes.push(route);
+        }
+        return routes;
+    }
+
+    function assignPhases(powerRoutes, numPhases) {
+        const map = {};
+        powerRoutes.forEach((route, idx) => {
+            route.forEach(c => map[`${c.x},${c.y}`] = idx % numPhases);
+        });
+        return map;
+    }
+
+    function getCabIndex(x, y, cW) { return y * cW + x + 1; }
+
+    function renderGrid(data) {
+        const { cab, cW, cH, powerRoutes, dataRoutes, phases } = data;
+        const grid = document.getElementById('screenGrid');
+        const screenArea = document.getElementById('screenArea');
+        const humanContainer = document.getElementById('humanContainer');
+        const inner = document.getElementById('viewportInner');
+
+        grid.innerHTML = '';
+
+        const cellW = cab.w * PX_PER_M;
+        const cellH = cab.h * PX_PER_M;
+
+        grid.style.gridTemplateColumns = `repeat(${cW}, ${cellW}px)`;
+        grid.style.gridTemplateRows = `repeat(${cH}, ${cellH}px)`;
+
+        // Set sizes
+        const screenW = cW * cellW;
+        const screenH = cH * cellH;
+        
+        screenArea.style.width = screenW + 'px';
+        screenArea.style.height = screenH + 'px';
+        
+        // Position screen area with margin for rulers
+        screenArea.style.left = MARGIN + 'px';
+        screenArea.style.top = MARGIN + 'px';
+
+        // Position rulers
+        const rulerV = document.getElementById('rulerV');
+        const rulerH = document.getElementById('rulerH');
+        rulerV.style.top = MARGIN + 'px';
+        rulerV.style.height = screenH + 'px';
+        rulerV.style.width = MARGIN + 'px';
+        
+        rulerH.style.left = MARGIN + 'px';
+        rulerH.style.width = screenW + 'px';
+        rulerH.style.height = MARGIN + 'px';
+
+        // Grid canvas
+        const canvas = document.getElementById('gridCanvas');
+        canvas.width = screenW;
+        canvas.height = screenH;
+        canvas.style.left = MARGIN + 'px';
+        canvas.style.top = MARGIN + 'px';
+
+        // Set container size
+        inner.style.width = (screenW + MARGIN * 2 + 60) + 'px';
+        inner.style.height = (screenH + MARGIN * 2) + 'px';
+
+        // Human scale: 185cm = 1.85m
+        const humanPxH = 1.85 * PX_PER_M;
+        humanContainer.style.height = humanPxH + 'px';
+        humanContainer.style.width = '45px';
+        humanContainer.style.left = '10px'; // Inside the margin area
+        humanContainer.style.bottom = MARGIN + 'px';
+
+        const svg = document.getElementById('humanSvg');
+        svg.style.height = humanPxH + 'px';
+        svg.style.width = (humanPxH * 0.32) + 'px';
+
+        const powerMap = {};
+        powerRoutes.forEach((r, i) => r.forEach(c => powerMap[`${c.x},${c.y}`] = i));
+        const dataMap = {};
+        dataRoutes.forEach((r, i) => r.forEach(c => dataMap[`${c.x},${c.y}`] = i));
+
+        for (let y = 0; y < cH; y++) {
+            for (let x = 0; x < cW; x++) {
+                const div = document.createElement('div');
+                div.className = 'cabinet-unit';
+                const idx = getCabIndex(x, y, cW);
+                const key = `${x},${y}`;
+
+                let bg = '#11141a', bc = '#2a2e35';
+
+                if (currentView === 'power') {
+                    const l = powerMap[key];
+                    if (l !== undefined) { bg = LINE_COLORS[l % LINE_COLORS.length] + '33'; bc = LINE_COLORS[l % LINE_COLORS.length]; }
+                } else if (currentView === 'data') {
+                    const p = dataMap[key];
+                    if (p !== undefined) { bg = LINE_COLORS[p % LINE_COLORS.length] + '33'; bc = LINE_COLORS[p % LINE_COLORS.length]; }
+                } else if (currentView === 'phases') {
+                    const ph = phases[key];
+                    if (ph !== undefined) { bg = PHASE_COLORS[ph] + '33'; bc = PHASE_COLORS[ph]; }
+                }
+
+                div.style.background = bg;
+                div.style.borderColor = bc;
+                div.style.width = cellW + 'px';
+                div.style.height = cellH + 'px';
+
+                const label = document.createElement('span');
+                label.className = 'cabinet-label';
+                const fontSize = Math.min(12, Math.min(cellW, cellH) * 0.35);
+                label.style.fontSize = fontSize + 'px';
+                label.textContent = idx;
+                div.appendChild(label);
+
+                const tooltip = document.createElement('div');
+                tooltip.className = 'cabinet-tooltip';
+                const pl = powerMap[key], dl = dataMap[key], ph = phases[key];
+                tooltip.innerHTML = `
+                    <div class="tooltip-row"><span class="tooltip-label">Каб.:</span><span class="tooltip-value">#${idx}</span></div>
+                    <div class="tooltip-row"><span class="tooltip-label">Питание:</span><span class="tooltip-value" style="color:${pl !== undefined ? LINE_COLORS[pl%LINE_COLORS.length] : '#666'}">${pl !== undefined ? 'L'+(pl+1) : '-'}</span></div>
+                    <div class="tooltip-row"><span class="tooltip-label">Сигнал:</span><span class="tooltip-value" style="color:${dl !== undefined ? LINE_COLORS[dl%LINE_COLORS.length] : '#666'}">${dl !== undefined ? 'P'+(dl+1) : '-'}</span></div>
+                    <div class="tooltip-row"><span class="tooltip-label">Фаза:</span><span class="tooltip-value" style="color:${ph !== undefined ? PHASE_COLORS[ph] : '#666'}">${ph !== undefined ? 'L'+(ph+1) : '-'}</span></div>
+                `;
+                div.appendChild(tooltip);
+                grid.appendChild(div);
+            }
+        }
+
+        updateLegend(data, currentView);
+    }
+
+    function drawGrid(data) {
+        const { cW, cH, cab } = data;
+        const canvas = document.getElementById('gridCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const totalW = cW * cab.w * PX_PER_M;
+        const totalH = cH * cab.h * PX_PER_M;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const gridPx = 0.5 * PX_PER_M;
+        ctx.strokeStyle = '#1a1d24';
+        ctx.lineWidth = 0.5;
+
+        for (let x = 0; x <= totalW; x += gridPx) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, totalH); ctx.stroke();
+        }
+        for (let y = 0; y <= totalH; y += gridPx) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(totalW, y); ctx.stroke();
+        }
+
+        ctx.strokeStyle = '#2a2e35';
+        ctx.lineWidth = 1;
+        for (let m = 1; m <= Math.max(cW * cab.w, cH * cab.h); m++) {
+            const mx = m * PX_PER_M;
+            const my = m * PX_PER_M;
+            if (mx <= totalW) { ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, totalH); ctx.stroke(); }
+            if (my <= totalH) { ctx.beginPath(); ctx.moveTo(0, my); ctx.lineTo(totalW, my); ctx.stroke(); }
+        }
+    }
+
+    function drawRulers(data) {
+        const { cW, cH, cab } = data;
+        const rulerH = document.getElementById('rulerH');
+        const rulerV = document.getElementById('rulerV');
+        rulerH.innerHTML = '';
+        rulerV.innerHTML = '';
+
+        const totalW = cW * cab.w;
+        const totalH = cH * cab.h;
+        const rulerLen = Math.ceil(Math.max(totalW, totalH)) + 1;
+
+        // Vertical ruler (left) - 0 at bottom
+        for (let m = 0; m <= rulerLen; m += 0.5) {
+            const px = m * PX_PER_M;
+            
+            const tick = document.createElement('div');
+            tick.className = 'ruler-tick' + (m % 1 === 0 ? ' tick-major' : '');
+            tick.style.bottom = px + 'px';
+            tick.style.width = (m % 1 === 0 ? '8px' : '4px');
+            rulerV.appendChild(tick);
+
+            if (m % 1 === 0) {
+                const mark = document.createElement('div');
+                mark.className = 'ruler-mark';
+                mark.style.bottom = px + 'px';
+                mark.textContent = m + 'м';
+                rulerV.appendChild(mark);
+            }
+        }
+
+        // Horizontal ruler (bottom) - 0 at left
+        for (let m = 0; m <= rulerLen; m += 0.5) {
+            const px = m * PX_PER_M;
+            
+            const tick = document.createElement('div');
+            tick.className = 'ruler-tick' + (m % 1 === 0 ? ' tick-major' : '');
+            tick.style.left = px + 'px';
+            tick.style.height = (m % 1 === 0 ? '8px' : '4px');
+            rulerH.appendChild(tick);
+
+            if (m % 1 === 0) {
+                const mark = document.createElement('div');
+                mark.className = 'ruler-mark';
+                mark.style.left = px + 'px';
+                mark.textContent = m + 'м';
+                rulerH.appendChild(mark);
+            }
+        }
+    }
+
+    function updateLegend(data, view) {
+        const legend = document.getElementById('legend');
+        legend.innerHTML = '';
+
+        if (view === 'power') {
+            data.powerRoutes.forEach((r, i) => {
+                if (!r.length) return;
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+                item.innerHTML = `<div class="legend-color" style="background:${LINE_COLORS[i%LINE_COLORS.length]}"></div>Линия L${i+1} (${r.length} каб.)`;
+                legend.appendChild(item);
+            });
+        } else if (view === 'data') {
+            data.dataRoutes.forEach((r, i) => {
+                if (!r.length) return;
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+                item.innerHTML = `<div class="legend-color" style="background:${LINE_COLORS[i%LINE_COLORS.length]}"></div>Порт P${i+1} (${r.length} каб.)`;
+                legend.appendChild(item);
+            });
+        } else if (view === 'phases') {
+            ['L1 (Фаза 1)', 'L2 (Фаза 2)', 'L3 (Фаза 3)'].forEach((name, i) => {
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+                item.innerHTML = `<div class="legend-color" style="background:${PHASE_COLORS[i]}"></div>${name}`;
+                legend.appendChild(item);
+            });
+        }
+    }
+
+    function updateStats(data) {
+        const { totalW, totalH, totalPxW, totalPxH, totalCab, totalPower, totalWeight } = data;
+        document.getElementById('planDims').textContent = `${totalW.toFixed(1)} × ${totalH.toFixed(1)} м`;
+        document.getElementById('val-size').textContent = `${totalW.toFixed(2)}×${totalH.toFixed(2)}`;
+        document.getElementById('val-res').textContent = `${totalPxW}×${totalPxH}`;
+        document.getElementById('val-total').textContent = totalCab;
+        document.getElementById('val-power').textContent = (totalPower/1000).toFixed(1) + ' кВт';
+        document.getElementById('val-current').textContent = (totalPower/220).toFixed(1) + ' А';
+        document.getElementById('val-power-lines').textContent = data.powerRoutes.length;
+        document.getElementById('val-signal-lines').textContent = data.dataRoutes.length;
+        document.getElementById('val-weight').textContent = totalWeight.toFixed(0) + ' кг';
+    }
+
+    // Zoom & Pan
+    function updateTransform() {
+        const inner = document.getElementById('viewportInner');
+        inner.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+        document.getElementById('zoomInfo').textContent = Math.round(zoom * 100) + '%';
+    }
+
+    const viewport = document.getElementById('viewport');
+
+    viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? 0.9 : 1.1;
+        const newZoom = Math.max(0.1, Math.min(5, zoom * delta));
+
+        const rect = viewport.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        panX = mx - (mx - panX) * (newZoom / zoom);
+        panY = my - (my - panY) * (newZoom / zoom);
+        zoom = newZoom;
+
+        updateTransform();
+    }, { passive: false });
+
+    viewport.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        isPanning = true;
+        panStart = { x: e.clientX - panX, y: e.clientY - panY };
+        viewport.style.cursor = 'grabbing';
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        panX = e.clientX - panStart.x;
+        panY = e.clientY - panStart.y;
+        updateTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+        isPanning = false;
+        viewport.style.cursor = 'grab';
+    });
+
+    viewport.addEventListener('dblclick', () => {
+        zoom = 1; panX = 0; panY = 0;
+        // Re-center
+        if (planData) {
+            const vpRect = document.getElementById('viewport').getBoundingClientRect();
+            const contentW = planData.cW * planData.cab.w * PX_PER_M + MARGIN * 2 + 60;
+            const contentH = planData.cH * planData.cab.h * PX_PER_M + MARGIN * 2;
+            panX = (vpRect.width - contentW) / 2;
+            panY = (vpRect.height - contentH) / 2;
+        }
+        updateTransform();
+    });
+
+    document.querySelectorAll('input, select').forEach(el => {
+        el.addEventListener('change', calculate);
+    });
+</script>
+
+</body>
+</html>
